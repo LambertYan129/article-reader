@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "正文阅读器",
+  "version": "1.5.0",
+  "description": "将可阅读的文章整理为只含标题、作者和正文的页面。",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["file:///*"],
+  "action": { "default_title": "切换正文阅读器" },
+  "background": { "service_worker": "background.js" }
+}
