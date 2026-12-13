@@ -1,3 +1,7 @@
+function isTelegraphHost(hostname) {
+  return /(?:^|\.)telegraph\.co\.uk\.?$/i.test(hostname);
+}
+
 function readerPagePolicy(address) {
   let url;
   try {

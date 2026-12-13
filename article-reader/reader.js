@@ -16,6 +16,8 @@
   const isDailyMail = isDailyMailHost(original.hostname);
   const isTuttoUdinese = isTuttoUdineseHost(original.hostname);
   const isAthletic = isAthleticArticle(original);
+  const telegraphArticle = isTelegraphHost(original.hostname)
+    && articleDocument.querySelector("article:has([data-test='article-body-text'])");
   const paywallSelector = "[id*='paywall' i], [class*='paywall' i]";
   const dialogSelector = "dialog[open], [aria-modal='true'], [role='dialog']";
 
@@ -137,6 +139,7 @@
       "[itemprop='author'], .byline-plain, [data-testid='byline'], .byline"
     ];
     if (isTuttoUdinese) selectors.unshift(".contatta a[href*='/redazione/']");
+    if (telegraphArticle) selectors.unshift("[data-test='author-name']");
     if (isAthletic) selectors.unshift("a[href*='/athletic/author/'], a[href^='/author/']");
     const localArticle = scope.closest?.("article");
     for (const selector of selectors) {
@@ -202,7 +205,9 @@
   let author;
   let blocks = [];
   for (const selector of articleBodySelectors) {
+    if (telegraphArticle && selector !== "article") continue;
     for (const candidate of articleDocument.querySelectorAll(selector)) {
+      if (telegraphArticle && candidate !== telegraphArticle) continue;
       const generic = selector === "article";
       const scope = dailyMailArticle || (generic ? candidate
         : candidate.closest("article, main, [role='main']") || articleDocument);
@@ -215,6 +220,7 @@
           && !firstRendered(scope, ["time[datetime]"])) continue;
       const candidateBlocks = [...candidate.querySelectorAll(blockSelector)]
         .filter(element => {
+          if (telegraphArticle && !element.closest("[data-test='article-body-text']")) return false;
           if (!readable(element) || !articleText(element)) return false;
           if (isTuttoUdinese && element.closest(".adv-margin, .adv-width-box")) return false;
           if (dailyMailArticle && element.closest(
@@ -231,6 +237,11 @@
       title = candidateTitle;
       author = candidateAuthor;
       blocks = candidateBlocks;
+      if (telegraphArticle) {
+        const intro = candidate.querySelector("p[data-test='standfirst']");
+        if (intro && rendered(intro) && articleText(intro)
+            && articleText(intro) !== articleText(blocks[0])) blocks.unshift(intro);
+      }
       break;
     }
     if (title) break;

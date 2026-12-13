@@ -2,12 +2,7 @@ function readArticleSnapshot(document) {
   const savedFrom = [...document.childNodes].find(node =>
     node.nodeType === Node.COMMENT_NODE && /^\s*saved from url=/i.test(node.data)
   );
-  const address = savedFrom?.data.match(/^\s*saved from url=\(\d+\)(\S+)\s*$/i)?.[1];
-  if (!address || readerPagePolicy(address)) return { status: "unsupported" };
-  const original = new URL(address);
-  const tuttoUdinese = isTuttoUdineseHost(original.hostname);
-  const athletic = isAthleticArticle(original);
-  if (!athletic && !tuttoUdinese && !isDailyMailHost(original.hostname)) return { status: "unsupported" };
+  let address = savedFrom?.data.match(/^\s*saved from url=\(\d+\)(\S+)\s*$/i)?.[1];
 
   const lines = document.querySelectorAll(".source-container tr > td.line-content");
   const source = lines.length > 0;
@@ -18,6 +13,21 @@ function readArticleSnapshot(document) {
     template.innerHTML = Array.from(lines, line => line.textContent).join("\n");
     root = template.content;
   }
+  // Chrome sometimes replaces the saved URL with an Internet Zone marker.
+  if (address === "about:internet" || !address) {
+    address = root.querySelector("link[rel='canonical']")?.getAttribute("href")
+      || root.querySelector("meta[property='og:url']")?.content;
+  }
+  if (!address || readerPagePolicy(address)) return { status: "unsupported" };
+  const original = new URL(address);
+  if (!["http:", "https:"].includes(original.protocol)) return { status: "unsupported" };
+  const tuttoUdinese = isTuttoUdineseHost(original.hostname);
+  const athletic = isAthleticArticle(original);
+  if (isTelegraphHost(original.hostname)) {
+    if (!root.querySelector("article [data-test='article-body-text']")) return { status: "missing" };
+    return { root, source, original };
+  }
+  if (!athletic && !tuttoUdinese && !isDailyMailHost(original.hostname)) return { status: "unsupported" };
   let selector = "#js-article-text [itemprop='articleBody']";
   if (tuttoUdinese) selector = "#content [role='main'] .text";
   if (athletic) selector = "article, .article-content-container, [itemprop='articleBody'], "
